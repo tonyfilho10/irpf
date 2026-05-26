@@ -11,6 +11,7 @@ function normalizeAcesso(val) {
 }
 
 export default function Importacao() {
+  const [ano, setAno] = useState(2026)
   const [rows, setRows] = useState([])
   const [headers, setHeaders] = useState([])
   const [mapa, setMapa] = useState({ nome: '', cpf: '', acesso: '' })
@@ -47,20 +48,37 @@ export default function Importacao() {
         nome: r[mapa.nome].trim(),
         cpf: r[mapa.cpf]?.trim() ?? '',
         acesso_gov_br: normalizeAcesso(mapa.acesso ? r[mapa.acesso] : ''),
-        ano_referencia: 2026,
+        ano_referencia: ano,
         status: 'aguardando_documentacao',
       }))
 
+    // Busca CPFs já cadastrados para este ano e evita duplicatas
+    const cpfsNoCSV = registros.map(r => r.cpf).filter(Boolean)
+    const { data: existentes } = await supabase
+      .from('clientes')
+      .select('cpf')
+      .eq('ano_referencia', ano)
+      .in('cpf', cpfsNoCSV.length > 0 ? cpfsNoCSV : [''])
+
+    const cpfsExistentes = new Set(existentes?.map(e => e.cpf) ?? [])
+    const novos = registros.filter(r => !r.cpf || !cpfsExistentes.has(r.cpf))
+    const ignorados = registros.length - novos.length
+
     let ok = 0
     let erros = 0
+    let erroMsg = null
 
-    for (let i = 0; i < registros.length; i += 50) {
-      const { error } = await supabase.from('clientes').insert(registros.slice(i, i + 50))
-      if (error) erros += Math.min(50, registros.length - i)
-      else ok += Math.min(50, registros.length - i)
+    for (let i = 0; i < novos.length; i += 50) {
+      const { error } = await supabase.from('clientes').insert(novos.slice(i, i + 50))
+      if (error) {
+        erros += Math.min(50, novos.length - i)
+        if (!erroMsg) erroMsg = error.message
+      } else {
+        ok += Math.min(50, novos.length - i)
+      }
     }
 
-    setResultado({ ok, erros })
+    setResultado({ ok, erros, ignorados, erroMsg })
     setImportando(false)
   }
 
@@ -70,6 +88,13 @@ export default function Importacao() {
         <div className="flex items-center gap-4 mb-6">
           <a href="/" className="text-sm text-gray-500 hover:text-gray-700">← Voltar</a>
           <h1 className="text-xl font-bold text-gray-900">Importar CSV</h1>
+          <select
+            value={ano}
+            onChange={e => { setAno(Number(e.target.value)); setResultado(null) }}
+            className="px-3 py-1.5 border border-gray-300 rounded text-sm"
+          >
+            {[2026, 2025, 2024].map(y => <option key={y} value={y}>{y}</option>)}
+          </select>
         </div>
 
         <div className="bg-white rounded-lg border border-gray-200 p-6 space-y-6">
@@ -143,8 +168,15 @@ export default function Importacao() {
                 <div className="bg-green-50 border border-green-200 rounded-lg p-4">
                   <p className="text-green-800 font-medium">Importação concluída</p>
                   <p className="text-sm text-green-700 mt-1">
-                    {resultado.ok} importados com sucesso · {resultado.erros} erros
+                    {resultado.ok} novos clientes importados
+                    {resultado.ignorados > 0 && ` · ${resultado.ignorados} já existiam (ignorados)`}
+                    {resultado.erros > 0 && ` · ${resultado.erros} erros`}
                   </p>
+                  {resultado.erroMsg && (
+                    <p className="text-xs text-red-700 mt-2 font-mono bg-red-50 p-2 rounded">
+                      Erro: {resultado.erroMsg}
+                    </p>
+                  )}
                   <a href="/" className="mt-3 inline-block text-sm text-blue-600 hover:underline">
                     Ver dashboard →
                   </a>

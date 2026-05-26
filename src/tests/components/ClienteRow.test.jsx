@@ -8,8 +8,10 @@ const cliente = {
   cpf: '123.456.789-00',
   acesso_gov_br: 'senha',
   status: 'aguardando_documentacao',
-  profiles: { nome: 'Ana' },
+  responsavel_id: 'uid-ana',
 }
+
+const profilesMap = { 'uid-ana': 'Ana' }
 
 const wrap = (ui) => render(<table><tbody>{ui}</tbody></table>)
 
@@ -34,8 +36,8 @@ describe('ClienteRow', () => {
     expect(onAbrirPainel).toHaveBeenCalledWith(cliente)
   })
 
-  it('exibe nome do responsável', () => {
-    wrap(<ClienteRow cliente={cliente} onStatusChange={vi.fn()} onAbrirPainel={vi.fn()} />)
+  it('exibe nome do responsável via profilesMap', () => {
+    wrap(<ClienteRow cliente={cliente} profilesMap={profilesMap} onStatusChange={vi.fn()} onAbrirPainel={vi.fn()} />)
     expect(screen.getByText('Ana')).toBeInTheDocument()
   })
 })
