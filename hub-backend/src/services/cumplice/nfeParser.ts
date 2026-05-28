@@ -20,20 +20,31 @@ export interface NfeItemParsed {
   valorTotal: number
 }
 
+interface DetRaw {
+  prod?: {
+    xProd?: unknown
+    CFOP?: unknown
+    NCM?: unknown
+    qCom?: unknown
+    vUnCom?: unknown
+    vProd?: unknown
+  }
+}
+
 const STATUS_MAP: Record<number, 'ativa' | 'cancelada' | 'denegada'> = {
   100: 'ativa',
   101: 'cancelada',
   110: 'denegada',
 }
 
-export function parseNfe(xml: string, cnpjCliente: string): NfeParsed {
-  const parser = new XMLParser({
-    ignoreAttributes: false,
-    attributeNamePrefix: '@_',
-    removeNSPrefix: true,   // suporte a XMLs com namespace (xmlns=...)
-  })
+const xmlParser = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: '@_',
+  removeNSPrefix: true,   // suporte a XMLs com namespace (xmlns=...)
+})
 
-  const doc = parser.parse(xml)
+export function parseNfe(xml: string, cnpjCliente: string): NfeParsed {
+  const doc = xmlParser.parse(xml)
 
   // Suporta nfeProc (NF autorizada) e NFe avulsa
   const infNFe =
@@ -44,7 +55,7 @@ export function parseNfe(xml: string, cnpjCliente: string): NfeParsed {
     throw new Error('XML inválido: infNFe não encontrado')
   }
 
-  const rawId: string = infNFe['@_Id'] ?? ''
+  const rawId: string = String(infNFe['@_Id'] ?? '')
   const chaveAcesso = rawId.replace(/^NFe/, '')
 
   if (chaveAcesso.length !== 44) {
@@ -66,15 +77,19 @@ export function parseNfe(xml: string, cnpjCliente: string): NfeParsed {
   const dhEmi: string = infNFe.ide?.dhEmi ?? infNFe.ide?.dEmi ?? ''
   const dataEmissao = new Date(dhEmi)
 
+  if (isNaN(dataEmissao.getTime())) {
+    throw new Error('XML inválido: data de emissão ausente ou inválida')
+  }
+
   const valorTotal = Number(infNFe.total?.ICMSTot?.vNF ?? 0)
 
   // det pode ser objeto único ou array (quando há múltiplos itens)
   const detRaw = infNFe.det
-  const detArray = Array.isArray(detRaw) ? detRaw : [detRaw]
+  const detArray = (Array.isArray(detRaw) ? detRaw : [detRaw]) as DetRaw[]
 
   const itens: NfeItemParsed[] = detArray
     .filter(Boolean)
-    .map((det: any) => ({
+    .map((det) => ({
       descricao: String(det.prod?.xProd ?? ''),
       cfop: String(det.prod?.CFOP ?? ''),
       ncm: det.prod?.NCM ? String(det.prod.NCM) : null,

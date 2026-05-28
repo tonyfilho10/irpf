@@ -68,4 +68,51 @@ describe('parseNfe', () => {
     expect(() => parseNfe(xmlComChaveErrada, '12345678000195'))
       .toThrow('Chave de acesso inválida: deve ter 44 dígitos')
   })
+
+  it('extrai múltiplos itens quando det é um array', () => {
+    const xmlMultiItem = `<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc>
+  <NFe>
+    <infNFe Id="NFe35240312345678000195550010000001251123456782">
+      <ide><dhEmi>2024-03-01T10:00:00-03:00</dhEmi></ide>
+      <emit><CNPJ>12345678000195</CNPJ></emit>
+      <dest><CNPJ>98765432000111</CNPJ></dest>
+      <det nItem="1">
+        <prod><xProd>Item 1</xProd><CFOP>5102</CFOP><qCom>2.0000</qCom><vUnCom>10.0000</vUnCom><vProd>20.00</vProd></prod>
+      </det>
+      <det nItem="2">
+        <prod><xProd>Item 2</xProd><CFOP>5102</CFOP><qCom>3.0000</qCom><vUnCom>5.0000</vUnCom><vProd>15.00</vProd></prod>
+      </det>
+      <total><ICMSTot><vNF>35.00</vNF></ICMSTot></total>
+    </infNFe>
+  </NFe>
+  <protNFe><infProt><cStat>100</cStat></infProt></protNFe>
+</nfeProc>`
+
+    const result = parseNfe(xmlMultiItem, '12345678000195')
+    expect(result.itens).toHaveLength(2)
+    expect(result.itens[0].descricao).toBe('Item 1')
+    expect(result.itens[1].descricao).toBe('Item 2')
+  })
+
+  it('lança erro para XML sem data de emissão', () => {
+    const xmlSemData = `<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc>
+  <NFe>
+    <infNFe Id="NFe35240412345678000195550010000001261123456783">
+      <ide></ide>
+      <emit><CNPJ>12345678000195</CNPJ></emit>
+      <dest><CNPJ>98765432000111</CNPJ></dest>
+      <det nItem="1">
+        <prod><xProd>Produto</xProd><CFOP>5102</CFOP><qCom>1.0000</qCom><vUnCom>10.0000</vUnCom><vProd>10.00</vProd></prod>
+      </det>
+      <total><ICMSTot><vNF>10.00</vNF></ICMSTot></total>
+    </infNFe>
+  </NFe>
+  <protNFe><infProt><cStat>100</cStat></infProt></protNFe>
+</nfeProc>`
+
+    expect(() => parseNfe(xmlSemData, '12345678000195'))
+      .toThrow('XML inválido: data de emissão ausente ou inválida')
+  })
 })
