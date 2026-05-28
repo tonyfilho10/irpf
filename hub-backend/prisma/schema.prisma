@@ -23,13 +23,14 @@ model ClientePrime {
 
   criadoEm DateTime @default(now())
 
+  @@index([usuarioId])
   @@map("hub_clientes")
 }
 
 model Nfe {
   id               String       @id @default(cuid())
   clienteId        String
-  cliente          ClientePrime @relation(fields: [clienteId], references: [id])
+  cliente          ClientePrime @relation(fields: [clienteId], references: [id], onDelete: Restrict)
   chaveAcesso      String       @unique
   cnpjEmitente     String
   cnpjDestinatario String
@@ -42,6 +43,8 @@ model Nfe {
   itens            NfeItem[]
   criadoEm        DateTime     @default(now())
 
+  @@index([clienteId])
+  @@index([clienteId, dataEmissao])
   @@map("hub_nfe")
 }
 
@@ -56,13 +59,14 @@ model NfeItem {
   valorUnit  Decimal @db.Decimal(12, 4)
   valorTotal Decimal @db.Decimal(12, 2)
 
+  @@index([nfeId])
   @@map("hub_nfe_itens")
 }
 
 model TransacaoBancaria {
   id        String       @id @default(cuid())
   clienteId String
-  cliente   ClientePrime @relation(fields: [clienteId], references: [id])
+  cliente   ClientePrime @relation(fields: [clienteId], references: [id], onDelete: Restrict)
   data      DateTime
   descricao String
   valor     Decimal      @db.Decimal(12, 2) // positivo=entrada, negativo=saída
@@ -71,13 +75,15 @@ model TransacaoBancaria {
   nfeId     String?      // null até motor de cruzamento (Plano 2)
   criadoEm DateTime     @default(now())
 
+  @@index([clienteId])
+  @@index([clienteId, data])
   @@map("hub_transacoes_bancarias")
 }
 
 model Compra {
   id         String       @id @default(cuid())
   clienteId  String
-  cliente    ClientePrime @relation(fields: [clienteId], references: [id])
+  cliente    ClientePrime @relation(fields: [clienteId], references: [id], onDelete: Restrict)
   fornecedor String
   valor      Decimal      @db.Decimal(12, 2)
   data       DateTime
@@ -85,26 +91,28 @@ model Compra {
   temNota    Boolean      @default(false)
   criadoEm  DateTime     @default(now())
 
+  @@index([clienteId])
   @@map("hub_compras")
 }
 
 model Despesa {
   id             String       @id @default(cuid())
   clienteId      String
-  cliente        ClientePrime @relation(fields: [clienteId], references: [id])
+  cliente        ClientePrime @relation(fields: [clienteId], references: [id], onDelete: Restrict)
   descricao      String
   valor          Decimal      @db.Decimal(12, 2)
   data           DateTime
   temComprovante Boolean      @default(false)
   criadoEm      DateTime     @default(now())
 
+  @@index([clienteId])
   @@map("hub_despesas")
 }
 
 model LancamentoFinanceiro {
   id        String       @id @default(cuid())
   clienteId String
-  cliente   ClientePrime @relation(fields: [clienteId], references: [id])
+  cliente   ClientePrime @relation(fields: [clienteId], references: [id], onDelete: Restrict)
   mes       Int
   ano       Int
   tipo      String       // "receita" | "despesa" | "compra"
@@ -114,5 +122,7 @@ model LancamentoFinanceiro {
   origemId  String?
   criadoEm DateTime     @default(now())
 
+  @@index([clienteId])
+  @@index([clienteId, mes, ano])
   @@map("hub_lancamentos")
 }
