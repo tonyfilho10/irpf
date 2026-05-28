@@ -1,0 +1,78 @@
+import { Response } from 'express'
+import { AuthRequest } from '../../middlewares/auth'
+import { parseNfe } from '../../services/cumplice/nfeParser'
+import { prisma } from '../../prisma'
+
+export async function uploadNfe(req: AuthRequest, res: Response): Promise<void> {
+  if (!req.file) {
+    res.status(400).json({ error: 'Arquivo XML é obrigatório' })
+    return
+  }
+
+  const clienteId = req.body.clienteId as string
+  const cnpjCliente = req.clientePrime!.cnpj
+  const xmlString = req.file.buffer.toString('utf-8')
+
+  let parsed
+  try {
+    parsed = parseNfe(xmlString, cnpjCliente)
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Erro ao processar XML'
+    res.status(422).json({ error: message })
+    return
+  }
+
+  // Verifica duplicata
+  const existing = await prisma.nfe.findUnique({
+    where: { chaveAcesso: parsed.chaveAcesso },
+  })
+  if (existing) {
+    res.status(409).json({ error: 'nfe_duplicada', chaveAcesso: parsed.chaveAcesso })
+    return
+  }
+
+  // Salva NF-e e seus itens
+  const nfe = await prisma.nfe.create({
+    data: {
+      clienteId,
+      chaveAcesso: parsed.chaveAcesso,
+      cnpjEmitente: parsed.cnpjEmitente,
+      cnpjDestinatario: parsed.cnpjDestinatario,
+      valorTotal: parsed.valorTotal,
+      dataEmissao: parsed.dataEmissao,
+      cfop: parsed.itens[0]?.cfop ?? '',
+      tipo: parsed.tipo,
+      status: parsed.status,
+      xmlRaw: xmlString,
+      itens: {
+        create: parsed.itens.map((item) => ({
+          descricao: item.descricao,
+          cfop: item.cfop,
+          ncm: item.ncm ?? null,
+          quantidade: item.quantidade,
+          valorUnit: item.valorUnit,
+          valorTotal: item.valorTotal,
+        })),
+      },
+    },
+    include: { itens: true },
+  })
+
+  // LancamentoFinanceiro apenas para NFs ativas
+  if (parsed.status === 'ativa') {
+    await prisma.lancamentoFinanceiro.create({
+      data: {
+        clienteId,
+        mes: parsed.dataEmissao.getMonth() + 1,
+        ano: parsed.dataEmissao.getFullYear(),
+        tipo: parsed.tipo === 'saida' ? 'receita' : 'compra',
+        categoria: parsed.tipo === 'saida' ? 'venda_mercadoria' : 'compra_mercadoria',
+        valor: parsed.valorTotal,
+        origem: 'nfe',
+        origemId: nfe.id,
+      },
+    })
+  }
+
+  res.status(201).json({ nfe, alertas: [] })
+}
