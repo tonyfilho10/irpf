@@ -9,12 +9,12 @@ export async function listarBanco(req: AuthRequest, res: Response): Promise<void
   const { tipo, nfeId, dataInicio, dataFim } = req.query as Record<string, string | undefined>
 
   const where: Prisma.TransacaoBancariaWhereInput = { clienteId }
-  if (tipo) where.tipo = tipo
+  if (tipo && ['credito', 'debito'].includes(tipo)) where.tipo = tipo
   if (nfeId === 'null') where.nfeId = null
   if (dataInicio || dataFim) {
     const dataFilter: Prisma.DateTimeFilter = {}
-    if (dataInicio) dataFilter.gte = new Date(dataInicio)
-    if (dataFim) dataFilter.lte = new Date(dataFim)
+    if (dataInicio && !isNaN(Date.parse(dataInicio))) dataFilter.gte = new Date(dataInicio)
+    if (dataFim && !isNaN(Date.parse(dataFim))) dataFilter.lte = new Date(dataFim)
     where.data = dataFilter
   }
 
@@ -26,7 +26,7 @@ export async function listarBanco(req: AuthRequest, res: Response): Promise<void
 }
 
 const criarTransacaoSchema = z.object({
-  data: z.string().min(1, 'data é obrigatória'),
+  data: z.string().refine(s => !isNaN(Date.parse(s)), { message: 'data inválida — use formato YYYY-MM-DD' }),
   descricao: z.string().min(1, 'descricao é obrigatória'),
   valor: z.number(),
   tipo: z.enum(['credito', 'debito']),
