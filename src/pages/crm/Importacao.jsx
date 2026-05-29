@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react'
 import Papa from 'papaparse'
-import { supabase } from '../lib/supabase'
+import { supabase } from '../../lib/supabase'
 
 function normalizeAcesso(val) {
   if (!val) return 'nao_tem'

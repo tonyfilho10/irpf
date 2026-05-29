@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../lib/supabase'
-import { STATUS_MAP, STATUSES } from '../constants/statuses'
-import { useAuth } from '../hooks/useAuth'
+import { supabase } from '../../lib/supabase'
+import { STATUS_MAP, STATUSES } from '../../constants/statuses'
+import { useAuth } from '../../hooks/useAuth'
 
 const fmt = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
