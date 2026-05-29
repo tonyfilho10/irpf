@@ -92,3 +92,27 @@ export async function uploadNfe(req: AuthRequest, res: Response): Promise<void> 
 
   res.status(201).json({ nfe, alertas: [] })
 }
+
+export async function listarNfes(req: AuthRequest, res: Response): Promise<void> {
+  const clienteId = req.clientePrime!.id
+  const { mes, ano, tipo, status } = req.query as Record<string, string | undefined>
+
+  const where: Record<string, unknown> = { clienteId }
+  if (tipo) where.tipo = tipo
+  if (status) where.status = status
+  if (mes && ano) {
+    const m = Number(mes)
+    const a = Number(ano)
+    where.dataEmissao = {
+      gte: new Date(a, m - 1, 1),
+      lt: new Date(a, m, 1),
+    }
+  }
+
+  const nfes = await prisma.nfe.findMany({
+    where,
+    include: { itens: true },
+    orderBy: { dataEmissao: 'desc' },
+  })
+  res.json(nfes)
+}
