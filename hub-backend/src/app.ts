@@ -3,6 +3,7 @@ import cors from 'cors'
 import cookieParser from 'cookie-parser'
 import { clientesRouter } from './routes/clientes'
 import { nfeRouter } from './routes/cumplice/nfe'
+import { bancoRouter } from './routes/cumplice/banco'
 import { errorHandler } from './middlewares/errorHandler'
 
 export const app = express()
@@ -20,5 +21,6 @@ app.get('/health', (_req, res) => {
 
 app.use('/api/clientes', clientesRouter)
 app.use('/api/cumplice/nfe', nfeRouter)
+app.use('/api/cumplice/banco', bancoRouter)
 
 app.use(errorHandler)
