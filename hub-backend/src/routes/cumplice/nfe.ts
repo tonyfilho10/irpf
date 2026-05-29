@@ -19,4 +19,5 @@ const upload = multer({
 export const nfeRouter = Router()
 
 nfeRouter.get('/', authMiddleware, validarCliente, listarNfes)
+// POST: multer must run before validarCliente so req.body is populated from multipart form
 nfeRouter.post('/', authMiddleware, upload.single('arquivo'), validarCliente, uploadNfe)

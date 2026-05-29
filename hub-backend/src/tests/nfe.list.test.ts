@@ -59,4 +59,29 @@ describe('GET /api/cumplice/nfe', () => {
       })
     )
   })
+
+  it('aplica filtro dataEmissao com boundaries UTC corretos para mes/ano', async () => {
+    const { prisma } = await import('../prisma')
+    await request(app)
+      .get('/api/cumplice/nfe?clienteId=c1&mes=1&ano=2024')
+      .set('Authorization', `Bearer ${token}`)
+    expect(vi.mocked(prisma.nfe.findMany)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          dataEmissao: {
+            gte: new Date(Date.UTC(2024, 0, 1)),
+            lt: new Date(Date.UTC(2024, 1, 1)),
+          },
+        }),
+      })
+    )
+  })
+
+  it('retorna 400 para mes/ano inválidos', async () => {
+    const res = await request(app)
+      .get('/api/cumplice/nfe?clienteId=c1&mes=abc&ano=2024')
+      .set('Authorization', `Bearer ${token}`)
+    expect(res.status).toBe(400)
+    expect(res.body.error).toBeTruthy()
+  })
 })
