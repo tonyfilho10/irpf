@@ -6,6 +6,7 @@ import { nfeRouter } from './routes/cumplice/nfe'
 import { bancoRouter } from './routes/cumplice/banco'
 import { comprasRouter } from './routes/cumplice/compras'
 import { despesasRouter } from './routes/cumplice/despesas'
+import { dreRouter } from './routes/cumplice/dre'
 import { errorHandler } from './middlewares/errorHandler'
 
 export const app = express()
@@ -26,5 +27,6 @@ app.use('/api/cumplice/nfe', nfeRouter)
 app.use('/api/cumplice/banco', bancoRouter)
 app.use('/api/cumplice/compras', comprasRouter)
 app.use('/api/cumplice/despesas', despesasRouter)
+app.use('/api/cumplice/dre', dreRouter)
 
 app.use(errorHandler)
