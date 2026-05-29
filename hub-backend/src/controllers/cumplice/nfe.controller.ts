@@ -9,7 +9,7 @@ export async function uploadNfe(req: AuthRequest, res: Response): Promise<void> 
     return
   }
 
-  const clienteId = req.body.clienteId as string
+  const clienteId = req.clientePrime!.id
   const cnpjCliente = req.clientePrime!.cnpj
   const xmlString = req.file.buffer.toString('utf-8')
 
@@ -31,47 +31,63 @@ export async function uploadNfe(req: AuthRequest, res: Response): Promise<void> 
     return
   }
 
-  // Salva NF-e e seus itens
-  const nfe = await prisma.nfe.create({
-    data: {
-      clienteId,
-      chaveAcesso: parsed.chaveAcesso,
-      cnpjEmitente: parsed.cnpjEmitente,
-      cnpjDestinatario: parsed.cnpjDestinatario,
-      valorTotal: parsed.valorTotal,
-      dataEmissao: parsed.dataEmissao,
-      cfop: parsed.itens[0]?.cfop ?? '',
-      tipo: parsed.tipo,
-      status: parsed.status,
-      xmlRaw: xmlString,
-      itens: {
-        create: parsed.itens.map((item) => ({
-          descricao: item.descricao,
-          cfop: item.cfop,
-          ncm: item.ncm ?? null,
-          quantidade: item.quantidade,
-          valorUnit: item.valorUnit,
-          valorTotal: item.valorTotal,
-        })),
-      },
-    },
-    include: { itens: true },
-  })
+  let nfe
+  try {
+    nfe = await prisma.$transaction(async (tx) => {
+      const created = await tx.nfe.create({
+        data: {
+          clienteId,
+          chaveAcesso: parsed.chaveAcesso,
+          cnpjEmitente: parsed.cnpjEmitente,
+          cnpjDestinatario: parsed.cnpjDestinatario,
+          valorTotal: parsed.valorTotal,
+          dataEmissao: parsed.dataEmissao,
+          cfop: parsed.itens[0]?.cfop ?? '',
+          tipo: parsed.tipo,
+          status: parsed.status,
+          xmlRaw: xmlString,
+          itens: {
+            create: parsed.itens.map((item) => ({
+              descricao: item.descricao,
+              cfop: item.cfop,
+              ncm: item.ncm ?? null,
+              quantidade: item.quantidade,
+              valorUnit: item.valorUnit,
+              valorTotal: item.valorTotal,
+            })),
+          },
+        },
+        include: { itens: true },
+      })
 
-  // LancamentoFinanceiro apenas para NFs ativas
-  if (parsed.status === 'ativa') {
-    await prisma.lancamentoFinanceiro.create({
-      data: {
-        clienteId,
-        mes: parsed.dataEmissao.getMonth() + 1,
-        ano: parsed.dataEmissao.getFullYear(),
-        tipo: parsed.tipo === 'saida' ? 'receita' : 'compra',
-        categoria: parsed.tipo === 'saida' ? 'venda_mercadoria' : 'compra_mercadoria',
-        valor: parsed.valorTotal,
-        origem: 'nfe',
-        origemId: nfe.id,
-      },
+      if (parsed.status === 'ativa') {
+        await tx.lancamentoFinanceiro.create({
+          data: {
+            clienteId,
+            mes: parsed.dataEmissao.getMonth() + 1,
+            ano: parsed.dataEmissao.getFullYear(),
+            tipo: parsed.tipo === 'saida' ? 'receita' : 'compra',
+            categoria: parsed.tipo === 'saida' ? 'venda_mercadoria' : 'compra_mercadoria',
+            valor: parsed.valorTotal,
+            origem: 'nfe',
+            origemId: created.id,
+          },
+        })
+      }
+
+      return created
     })
+  } catch (e: unknown) {
+    // Handle unique constraint violation (race condition on chaveAcesso)
+    if (
+      e instanceof Error &&
+      'code' in e &&
+      (e as { code: string }).code === 'P2002'
+    ) {
+      res.status(409).json({ error: 'nfe_duplicada', chaveAcesso: parsed.chaveAcesso })
+      return
+    }
+    throw e // re-throw for global error handler
   }
 
   res.status(201).json({ nfe, alertas: [] })

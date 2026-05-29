@@ -37,6 +37,11 @@ vi.mock('../prisma', () => ({
     lancamentoFinanceiro: {
       create: vi.fn().mockResolvedValue({ id: 'l1' }),
     },
+    $transaction: vi.fn().mockImplementation(async (fn: (tx: any) => Promise<any>) => {
+      // Execute the transaction function with mocked tx (use the same mock prisma)
+      const { prisma } = await import('../prisma')
+      return fn(prisma)
+    }),
   },
 }))
 
