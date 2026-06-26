@@ -1,0 +1,21 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e3]:
+    - generic [ref=e4]:
+      - heading "CSHUB" [level=1] [ref=e5]
+      - paragraph [ref=e6]: Acesso restrito à equipe interna
+    - generic [ref=e7]:
+      - generic [ref=e8]:
+        - generic [ref=e9]: Entrar
+        - generic [ref=e10]: Use suas credenciais de acesso
+      - generic [ref=e12]:
+        - generic [ref=e13]:
+          - generic [ref=e14]: E-mail
+          - textbox "E-mail" [ref=e15]:
+            - /placeholder: seu@email.com
+        - generic [ref=e16]:
+          - generic [ref=e17]: Senha
+          - textbox "Senha" [ref=e18]:
+            - /placeholder: ••••••••
+        - button "Entrar" [ref=e19] [cursor=pointer]
+  - region "Notifications alt+T"
+  - alert [ref=e20]
